@@ -1,18 +1,103 @@
-# actions/upload-pages-artifact
+# upload-pages-artifact
 
-A composite action that prepares your static assets to be deployed to GitHub Pages
+A composite Action for packaging and uploading artifact that can be deployed to [GitHub Pages][pages].
 
-Hardened by [Chainguard](https://www.chainguard.dev) from the upstream action at [https://github.com/actions/upload-pages-artifact](https://github.com/actions/upload-pages-artifact).
+## Usage
 
-## Versions
+See [action.yml](action.yml) for the various `inputs` this action supports (or [below](#inputs-📥)).
 
-| Version | Tag | Upstream commit | Hardening report |
-|---------|-----|-----------------|------------------|
-| v1.0.4 | [`v1.0.4`](https://github.com/chainguard-actions/actions-upload-pages-artifact/tree/v1.0.4) | [`a597aec`](https://github.com/actions/upload-pages-artifact/commit/a597aecd27af1cf14095ccaa29169358e3d91e28) | — |
-| v2.0.0 | [`v2.0.0`](https://github.com/chainguard-actions/actions-upload-pages-artifact/tree/v2.0.0) | [`a753861`](https://github.com/actions/upload-pages-artifact/commit/a753861a5debcf57bf8b404356158c8e1e33150c) | — |
-| v3.0.1 | [`v3.0.1`](https://github.com/chainguard-actions/actions-upload-pages-artifact/tree/v3.0.1) | [`56afc60`](https://github.com/actions/upload-pages-artifact/commit/56afc609e74202658d3ffba0e8f6dda462b719fa) | [`HARDENING.md`](https://github.com/chainguard-actions/actions-upload-pages-artifact/blob/v3.0.1/HARDENING.md) |
-| v4.0.0 | [`v4.0.0`](https://github.com/chainguard-actions/actions-upload-pages-artifact/tree/v4.0.0) | [`7b1f4a7`](https://github.com/actions/upload-pages-artifact/commit/7b1f4a764d45c48632c6b24a0339c27f5614fb0b) | [`HARDENING.md`](https://github.com/chainguard-actions/actions-upload-pages-artifact/blob/v4.0.0/HARDENING.md) |
-| v5.0.0 | [`v5.0.0`](https://github.com/chainguard-actions/actions-upload-pages-artifact/tree/v5.0.0) | [`fc324d3`](https://github.com/actions/upload-pages-artifact/commit/fc324d3547104276b827a68afc52ff2a11cc49c9) | [`HARDENING.md`](https://github.com/chainguard-actions/actions-upload-pages-artifact/blob/v5.0.0/HARDENING.md) |
+If you breakdown your workflow in two jobs (`build` and `deploy`), we recommend this action to be used in your `build` job:
+
+```yaml
+jobs:
+  # Build job
+  build:
+    # Specify runner +  build & upload the static files as an artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build static files
+        id: build
+        run: |
+          # <Not provided for brevity>
+          # At a minimum this step should build the static files of your site
+          # <Not provided for brevity>
+
+      - name: Upload static files as artifact
+        id: deployment
+        uses: actions/upload-pages-artifact@v3 # or specific "vX.X.X" version tag for this action
+        with:
+          path: build_outputs_folder/
+
+  # Deployment job
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+### Inputs 📥
+
+| Input            | Required? | Default        | Description                                        |
+| ---------------- | --------- | -------------- | -------------------------------------------------- |
+| `name`           | `false`   | `github-pages` | Artifact name                                      |
+| `path`           | `true`    | `_site/`       | Path of the directory containing the static assets |
+| `retention-days` | `false`   | `1`            | Duration after which artifact will expire in days  |
+| `include-hidden-files` | `false` | `false`  | Include hidden files and directories (those starting with a dot) in the artifact. Excludes `.git` and `.github` regardless. |
+
+### Outputs 📤
+
+| Output        | Description                              |
+| ------------- | ---------------------------------------- |
+| `artifact_id` | The ID of the artifact that was uploaded |
+
+## Artifact validation
+
+While choosing to use this action as part of your approach to deploying to GitHub Pages is technically optional, we highly recommend it since it takes care of producing (mostly) valid artifacts.
+
+However, if you _**do not**_ choose to use this action but still want to deploy to Pages using an Actions workflow, then you must upload an Actions artifact that meets the following criteria:
+
+- Be named `github-pages`
+- Be a single [`gzip` archive][gzip] containing a single [`tar` file][tar]
+
+The [`tar` file][tar] must:
+
+- be under 10GB in size (we recommend under 1 GB!)
+  - :warning: The GitHub Pages [officially supported maximum size limit is 1GB][pages-usage-limits], so the subsequent deployment of larger tarballs are not guaranteed to succeed &mdash; often because they are more prone to exceeding the maximum deployment timeout of 10 minutes.
+  - ⛔ However, there is also an _unofficial_ absolute maximum size limit of 10GB, which Pages will not even _attempt_ to deploy.
+- not contain any symbolic or hard links
+- contain only files and directories
+
+## Release instructions
+
+In order to release a new version of this Action:
+
+1. Locate the semantic version of the [upcoming release][release-list] (a draft is maintained by the [`draft-release` workflow][draft-release]).
+
+2. Publish the draft release from the `main` branch with semantic version as the tag name, _with_ the checkbox to publish to the GitHub Marketplace checked. :ballot_box_with_check:
+
+3. After publishing the release, the [`release` workflow][release] will automatically run to create/update the corresponding major version tag such as `v0`.
+
+   ⚠️ Environment approval is required. Check the [Release workflow run list][release-workflow-runs].
+
+## License
+
+The scripts and documentation in this project are released under the [MIT License](LICENSE).
+
+<!-- references -->
+[pages]: https://pages.github.com
+[release-list]: https://github.com/actions/upload-pages-artifact/releases
+[draft-release]: .github/workflows/draft-release.yml
+[release]: .github/workflows/release.yml
+[release-workflow-runs]: https://github.com/actions/upload-pages-artifact/actions/workflows/release.yml
+[gzip]: https://en.wikipedia.org/wiki/Gzip
+[tar]: https://en.wikipedia.org/wiki/Tar_(computing)
+[pages-usage-limits]: https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#usage-limits
 
 ## Privacy
 
